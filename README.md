@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RTC Logistics — Operations Command Dashboard
 
-## Getting Started
+A logistics operations dashboard built with Next.js, TypeScript, React and Supabase.
 
-First, run the development server:
+## Implemented Modules
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Authentication and protected dashboard
+- Overview and customer management
+- Jobs and Job Command Centre
+- Workflow tasks, dependencies and completion checks
+- My Work and Kanban Board
+- Quotes and Enquiries
+- Finance: invoices, approvals, payments and expenses
+- Documents: private uploads, review and downloads
+- Communications activity log
+- Reports and Analytics
+- Read-only Administration
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Technology
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Next.js 16 App Router
+- React 19
+- TypeScript
+- Tailwind CSS
+- Supabase PostgreSQL, Auth and Storage
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Setup
 
-## Learn More
+1. Install dependencies: `npm install`
+2. Create `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+3. For a fresh Supabase project, apply these migrations in order:
+   - `supabase/migrations/20261218000000_application_baseline.sql`
+   - `supabase/migrations/20261218000100_auth_storage_security.sql`
+   - `supabase/migrations/20261218000200_reference_data.sql`
 
-To learn more about Next.js, take a look at the following resources:
+   These migrations have not been tested against a separate clean Supabase project. Do not run them against the existing demonstration database.
+4. Create a user through Supabase Authentication. The profile trigger assigns the default `operations_employee` role.
+5. Promote your own initial administrator account using the Supabase SQL Editor.
+6. Start with `npm run dev` and open http://localhost:3000.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Security
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Supabase authentication and protected routes
+- PostgreSQL Row Level Security
+- Role-checked database RPC functions
+- Audit logging
+- Private document storage
+- Database protection for operational and financial job closure
 
-## Deploy on Vercel
+## Tested Workflows
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Job and shipment workflow execution
+- Task completion and audit history
+- Quotation approval and acceptance recording
+- Invoice approval and payment reconciliation
+- Operational completion and financial closure
+- Document upload, management review and signed download
+- Communication logging
+- Reports and role-restricted administration access
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Known Limitations
+
+Not implemented: external email delivery, WhatsApp messaging, carrier tracking, ELMS integration, automatic job creation after quotation acceptance, and automatic workflow generation for new jobs.
+
+Communications records activity but does not send messages. Quotation sent and accepted statuses are recorded manually.
+
+The Sea Import Standard template metadata is seeded, but automatic creation of its 12 tasks for new jobs is not implemented. Finish-to-start dependency activation is supported; other dependency types are not fully automated.
+
+Administration is read-only. Document read access is not restricted by individual job or department.
+
+## Verification
+
+Both `npx tsc --noEmit` and `npm run build` passed in the development environment.
+
+This is a functional assessment MVP, not a production-complete logistics platform.
