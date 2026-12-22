@@ -1,5 +1,6 @@
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import DashboardShell from "./dashboard-shell";
 
@@ -25,6 +26,8 @@ const NON_PENDING_TASK_STATUSES = [
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+  const cookieStore = await cookies();
+  const isReturningUser = cookieStore.get("rtc_welcome")?.value !== "first";
 
   const {
     data: { user },
@@ -151,6 +154,7 @@ export default async function DashboardPage() {
   return (
     <DashboardShell
       fullName={profile.full_name || "Employee"}
+      isReturningUser={isReturningUser}
       email={profile.email || user.email || ""}
       role={profile.role}
       metrics={{

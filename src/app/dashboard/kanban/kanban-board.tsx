@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionTask } from "../jobs/[id]/workflow-actions";
 
@@ -26,52 +25,93 @@ type Props = {
 const columns = [
   {
     title: "Queued",
+    subtitle: "Waiting to be activated",
     statuses: ["not_activated"],
-    color: "border-slate-400",
+    accent: "bg-slate-400",
+    badge: "bg-slate-100 text-slate-700",
   },
   {
     title: "Ready",
+    subtitle: "Ready for execution",
     statuses: ["ready"],
-    color: "border-blue-500",
+    accent: "bg-blue-500",
+    badge: "bg-blue-50 text-blue-700",
   },
   {
     title: "In Progress",
+    subtitle: "Currently being handled",
     statuses: ["in_progress"],
-    color: "border-amber-500",
+    accent: "bg-amber-500",
+    badge: "bg-amber-50 text-amber-700",
   },
   {
     title: "Blocked",
+    subtitle: "Needs attention",
     statuses: ["blocked"],
-    color: "border-red-500",
+    accent: "bg-red-500",
+    badge: "bg-red-50 text-red-700",
   },
   {
     title: "Awaiting",
+    subtitle: "Pending external action",
     statuses: [
       "awaiting_customer",
       "awaiting_agent",
       "awaiting_documents",
       "awaiting_approval",
     ],
-    color: "border-purple-500",
+    accent: "bg-violet-500",
+    badge: "bg-violet-50 text-violet-700",
   },
   {
     title: "Completed",
+    subtitle: "Closed workflow tasks",
     statuses: ["completed", "waived", "cancelled"],
-    color: "border-green-500",
+    accent: "bg-emerald-500",
+    badge: "bg-emerald-50 text-emerald-700",
   },
 ];
 
 const priorityStyles: Record<string, string> = {
   low: "bg-slate-100 text-slate-600",
   normal: "bg-blue-50 text-blue-700",
-  high: "bg-orange-100 text-orange-700",
-  urgent: "bg-red-100 text-red-700",
+  high: "bg-orange-50 text-orange-700",
+  urgent: "bg-red-50 text-red-700",
+};
+
+const priorityDots: Record<string, string> = {
+  low: "bg-slate-400",
+  normal: "bg-blue-500",
+  high: "bg-orange-500",
+  urgent: "bg-red-500",
 };
 
 function formatLabel(value: string) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (c) =>
     c.toUpperCase()
   );
+}
+
+function getDueDate(dueAt: string | null) {
+  if (!dueAt) return null;
+
+  const date = new Date(dueAt);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const dueDate = new Date(date);
+  dueDate.setHours(0, 0, 0, 0);
+
+  return {
+    label: date.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }),
+    overdue: dueDate < today,
+  };
 }
 
 export default function KanbanBoard({ tasks, loadError }: Props) {
@@ -82,18 +122,42 @@ export default function KanbanBoard({ tasks, loadError }: Props) {
   const [feedback, setFeedback] = useState("");
   const [feedbackError, setFeedbackError] = useState(false);
 
-  const filteredTasks = tasks.filter((task) => {
-    const searchText = [
-      task.title,
-      task.task_code,
-      task.job_number,
-      task.department_name ?? "",
-    ]
-      .join(" ")
-      .toLowerCase();
+  const filteredTasks = useMemo(() => {
+    const query = search.trim().toLowerCase();
 
-    return searchText.includes(search.toLowerCase());
-  });
+    if (!query) return tasks;
+
+    return tasks.filter((task) => {
+      const searchText = [
+        task.title,
+        task.task_code,
+        task.job_number,
+        task.department_name ?? "",
+        task.assigned_to ?? "",
+        task.priority,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return searchText.includes(query);
+    });
+  }, [tasks, search]);
+
+  const inProgressCount = tasks.filter(
+    (task) => task.status === "in_progress"
+  ).length;
+
+  const blockedCount = tasks.filter(
+    (task) => task.status === "blocked"
+  ).length;
+
+  const completedCount = tasks.filter((task) =>
+    ["completed", "waived", "cancelled"].includes(task.status)
+  ).length;
+
+  const urgentCount = tasks.filter(
+    (task) => task.priority === "urgent"
+  ).length;
 
   function handleTransition(
     taskId: string,
@@ -103,194 +167,334 @@ export default function KanbanBoard({ tasks, loadError }: Props) {
     setPendingTaskId(taskId);
 
     startTransition(async () => {
-      const result = await transitionTask(taskId, status);
+      try {
+        const result = await transitionTask(taskId, status);
 
-      setFeedback(result.message);
-      setFeedbackError(!result.success);
-      setPendingTaskId(null);
+        setFeedback(result.message);
+        setFeedbackError(!result.success);
+        setPendingTaskId(null);
 
-      if (result.success) {
-        router.refresh();
+        if (result.success) {
+          router.refresh();
+        }
+      } catch {
+        setFeedback("Unable to update task. Please try again.");
+        setFeedbackError(true);
+        setPendingTaskId(null);
       }
     });
   }
 
   return (
-    <div className="space-y-5">
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">Active Workflow Tasks</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {tasks.length}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">In Progress</p>
-          <p className="mt-2 text-2xl font-bold text-amber-600">
-            {tasks.filter((task) => task.status === "in_progress").length}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">Blocked</p>
-          <p className="mt-2 text-2xl font-bold text-red-600">
-            {tasks.filter((task) => task.status === "blocked").length}
-          </p>
-        </div>
+    <div className="space-y-6">
+      {/* Operational summary */}
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          {
+            label: "Total Tasks",
+            value: tasks.length,
+            detail: "Workflow workload",
+            icon: "▤",
+            color: "text-slate-700",
+            iconBg: "bg-slate-100",
+          },
+          {
+            label: "In Progress",
+            value: inProgressCount,
+            detail: "Currently executing",
+            icon: "↗",
+            color: "text-amber-700",
+            iconBg: "bg-amber-50",
+          },
+          {
+            label: "Blocked",
+            value: blockedCount,
+            detail: "Require attention",
+            icon: "!",
+            color: "text-red-700",
+            iconBg: "bg-red-50",
+          },
+          {
+            label: "Completed",
+            value: completedCount,
+            detail: "Closed workflow tasks",
+            icon: "✓",
+            color: "text-emerald-700",
+            iconBg: "bg-emerald-50",
+          },
+        ].map((stat) => (
+          <article
+            key={stat.label}
+            className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {stat.label}
+                </p>
+                <p className={`mt-3 text-3xl font-bold tracking-tight ${stat.color}`}>
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {stat.detail}
+                </p>
+              </div>
+              <span
+                className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg font-bold ${stat.iconBg} ${stat.color}`}
+              >
+                {stat.icon}
+              </span>
+            </div>
+          </article>
+        ))}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Operational Workflow
-            </h2>
-            <p className="text-sm text-slate-500">
-              Tasks grouped by their current workflow status.
-            </p>
+      {/* Board container */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-200 px-4 py-5 sm:px-6">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                  Operational Workflow
+                </h2>
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                  Live Board
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Monitor and manage tasks across every operational stage.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative min-w-0 sm:w-80">
+                <svg
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-4-4" />
+                </svg>
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search tasks, jobs, departments..."
+                  aria-label="Search workflow tasks"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-50"
+                />
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span className="text-xs font-semibold text-slate-600">
+                  {filteredTasks.length} of {tasks.length} tasks
+                </span>
+              </div>
+            </div>
           </div>
 
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search tasks or jobs..."
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          />
+          {urgentCount > 0 && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-100 font-bold">
+                !
+              </span>
+              <span>
+                <strong>{urgentCount} urgent</strong> task
+                {urgentCount === 1 ? "" : "s"} require priority attention.
+              </span>
+            </div>
+          )}
+
+          {feedback && (
+            <div
+              role="status"
+              className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
+                feedbackError
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              {feedback}
+            </div>
+          )}
         </div>
 
-        {feedback && (
-          <div
-            role="status"
-            className={`mt-4 rounded-lg p-3 text-sm ${
-              feedbackError
-                ? "bg-red-50 text-red-700"
-                : "bg-green-50 text-green-700"
-            }`}
-          >
-            {feedback}
-          </div>
-        )}
-
         {loadError ? (
-          <p className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+          <div className="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             Unable to load workflow tasks: {loadError}
-          </p>
+          </div>
         ) : (
-          <div className="mt-5 grid grid-cols-1 gap-4 overflow-x-auto md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-            {columns.map((column) => {
-              const columnTasks = filteredTasks.filter((task) =>
-                column.statuses.includes(task.status)
-              );
+          <div className="overflow-x-auto bg-slate-50/70 p-4 sm:p-5">
+            <div className="grid min-w-[1120px] grid-cols-6 items-start gap-3">
+              {columns.map((column) => {
+                const columnTasks = filteredTasks.filter((task) =>
+                  column.statuses.includes(task.status)
+                );
 
-              return (
-                <section
-                  key={column.title}
-                  className="min-w-0 rounded-xl bg-slate-50 p-3"
-                >
-                  <div
-                    className={`flex items-center justify-between border-t-4 ${column.color} pt-3`}
+                return (
+                  <section
+                    key={column.title}
+                    className="flex min-h-[420px] min-w-0 flex-col rounded-xl border border-slate-200 bg-slate-100/80 p-2.5"
                   >
-                    <h3 className="text-sm font-bold text-slate-800">
-                      {column.title}
-                    </h3>
-
-                    <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-600">
-                      {columnTasks.length}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 space-y-3">
-                    {columnTasks.map((task) => {
-                      const taskPending =
-                        isPending && pendingTaskId === task.id;
-
-                      return (
-                        <article
-                          key={task.id}
-                          className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-400">
-                              {task.task_code}
-                            </span>
-
-                            <span
-                              className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
-                                priorityStyles[task.priority] ??
-                                "bg-slate-100 text-slate-600"
-                              }`}
-                            >
-                              {task.priority}
-                            </span>
-                          </div>
-
-                          <h4 className="mt-2 text-sm font-semibold text-slate-900">
-                            {task.title}
-                          </h4>
-
-                          <p className="mt-2 text-xs text-slate-500">
-                            Job: {task.job_number}
-                          </p>
-
-                          <p className="mt-1 text-xs text-slate-500">
-                            Department: {task.department_name ?? "Unassigned"}
-                          </p>
-
-                          <p className="mt-2 text-xs text-slate-400">
-                            Assignee: {task.assigned_to ? "Assigned" : "Unassigned"}
-                          </p>
-
-                          {task.description && (
-                            <p className="mt-2 line-clamp-2 text-xs text-slate-500">
-                              {task.description}
-                            </p>
-                          )}
-
-                          {task.status === "ready" && (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() =>
-                                handleTransition(task.id, "in_progress")
-                              }
-                              className="mt-3 w-full rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                            >
-                              {taskPending ? "Starting..." : "Start Task"}
-                            </button>
-                          )}
-
-                          {task.status === "in_progress" && (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() =>
-                                handleTransition(task.id, "completed")
-                              }
-                              className="mt-3 w-full rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                            >
-                              {taskPending ? "Completing..." : "Complete Task"}
-                            </button>
-                          )}
-
-                          {task.due_at && (
-                            <p className="mt-2 text-xs text-slate-400">
-                              Due: {new Date(task.due_at).toLocaleDateString("en-IN")}
-                            </p>
-                          )}
-                        </article>
-                      );
-                    })}
-
-                    {columnTasks.length === 0 && (
-                      <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-                        No tasks
+                    <header className="mb-3 rounded-lg border border-slate-200/80 bg-white p-3 shadow-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${column.accent}`} />
+                          <h3 className="truncate text-xs font-bold text-slate-800">
+                            {column.title}
+                          </h3>
+                        </div>
+                        <span className={`rounded-md px-2 py-1 text-[10px] font-bold ${column.badge}`}>
+                          {columnTasks.length}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 pl-[18px] text-[10px] text-slate-400">
+                        {column.subtitle}
                       </p>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
+                    </header>
+
+                    <div className="flex flex-1 flex-col gap-2.5">
+                      {columnTasks.map((task) => {
+                        const taskPending =
+                          isPending && pendingTaskId === task.id;
+                        const dueDate = getDueDate(task.due_at);
+                        const isCompleted = [
+                          "completed",
+                          "waived",
+                          "cancelled",
+                        ].includes(task.status);
+
+                        return (
+                          <article
+                            key={task.id}
+                            className="group rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-[10px] font-bold tracking-wide text-slate-400">
+                                {task.task_code}
+                              </span>
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${
+                                  priorityStyles[task.priority] ??
+                                  "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    priorityDots[task.priority] ?? "bg-slate-400"
+                                  }`}
+                                />
+                                {task.priority}
+                              </span>
+                            </div>
+
+                            <h4 className="mt-3 text-xs font-bold leading-5 text-slate-800">
+                              {task.title}
+                            </h4>
+
+                            {task.description && (
+                              <p className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-slate-500">
+                                {task.description}
+                              </p>
+                            )}
+
+                            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                                <span className="text-slate-400">Job reference</span>
+                                <span className="truncate font-semibold text-slate-700">
+                                  {task.job_number}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                                <span className="text-slate-400">Department</span>
+                                <span className="truncate font-medium text-slate-600">
+                                  {task.department_name ?? "Unassigned"}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                                <span className="text-slate-400">Assignee</span>
+                                <span className="font-medium text-slate-600">
+                                  {task.assigned_to ? "Assigned" : "Unassigned"}
+                                </span>
+                              </div>
+                            </div>
+
+                            {dueDate && (
+                              <div
+                                className={`mt-3 flex items-center justify-between rounded-lg px-2.5 py-2 text-[10px] ${
+                                  dueDate.overdue && !isCompleted
+                                    ? "bg-red-50 text-red-700"
+                                    : "bg-slate-50 text-slate-500"
+                                }`}
+                              >
+                                <span className="font-medium">
+                                  {dueDate.overdue && !isCompleted
+                                    ? "Overdue"
+                                    : "Due date"}
+                                </span>
+                                <span className="font-bold">
+                                  {dueDate.label}
+                                </span>
+                              </div>
+                            )}
+
+                            {task.status === "ready" && (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() =>
+                                  handleTransition(task.id, "in_progress")
+                                }
+                                className="mt-3 flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-[10px] font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {taskPending ? "Starting..." : "Start Task"}
+                                {!taskPending && <span aria-hidden="true">→</span>}
+                              </button>
+                            )}
+
+                            {task.status === "in_progress" && (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() =>
+                                  handleTransition(task.id, "completed")
+                                }
+                                className="mt-3 flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {taskPending ? "Completing..." : "Complete Task"}
+                                {!taskPending && <span aria-hidden="true">✓</span>}
+                              </button>
+                            )}
+
+                            {isCompleted && (
+                              <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-2 text-[10px] font-semibold text-emerald-700">
+                                <span>✓</span>
+                                {formatLabel(task.status)}
+                              </div>
+                            )}
+                          </article>
+                        );
+                      })}
+
+                      {columnTasks.length === 0 && (
+                        <div className="flex min-h-28 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/70 px-3 py-5 text-center">
+                          <span className="text-xl text-slate-300">—</span>
+                          <p className="mt-1 text-[10px] font-semibold text-slate-400">
+                            {search ? "No matching tasks" : "No tasks here"}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

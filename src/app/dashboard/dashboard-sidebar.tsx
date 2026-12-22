@@ -11,6 +11,9 @@ const navigation = [
     items: [
       { label: "Overview", icon: "◫", href: "/dashboard" },
       { label: "All Jobs", icon: "▤", href: "/dashboard/jobs" },
+      { label: "Sea Tracking", icon: "⇢", href: "/dashboard/tracking" },
+      { label: "Air Tracking", icon: "✈", href: "/dashboard/tracking/air" },
+      { label: "Workflow Templates", icon: "⟳", href: "/dashboard/workflows" },
       { label: "My Work", icon: "✓", href: "/dashboard/my-work" },
       { label: "Kanban Board", icon: "▦", href: "/dashboard/kanban" },
     ],

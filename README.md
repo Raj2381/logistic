@@ -1,20 +1,29 @@
 # RTC Logistics — Operations Command Dashboard
 
-A logistics operations dashboard built with Next.js, TypeScript, React and Supabase.
+A full-stack logistics operations dashboard built with Next.js, TypeScript, React and Supabase.
 
-## Implemented Modules
+The platform centralizes logistics jobs and connects operational workflows, shipment tracking, documents, quotations and finance.
+
+## Features
 
 - Authentication and protected dashboard
-- Overview and customer management
-- Jobs and Job Command Centre
-- Workflow tasks, dependencies and completion checks
+- Customer management and centralized job records
+- Job Command Centre
 - My Work and Kanban Board
-- Quotes and Enquiries
-- Finance: invoices, approvals, payments and expenses
-- Documents: private uploads, review and downloads
+- Four automated workflow templates:
+  - Sea Import
+  - Sea Export
+  - Air Import
+  - Air Export
+- Workflow task dependencies and automatic successor activation
+- Workflow progress and audit logging
+- Sea shipment tracking with container, booking, vessel and port details
+- Air shipment tracking with MAWB, HAWB, flight and airport details
+- Milestone timelines and automatic shipment status calculation
+- Quotations, enquiries and finance
+- Document uploads and review
 - Communications activity log
-- Reports and Analytics
-- Read-only Administration
+- Reports and administration
 
 ## Technology
 
@@ -22,54 +31,74 @@ A logistics operations dashboard built with Next.js, TypeScript, React and Supab
 - React 19
 - TypeScript
 - Tailwind CSS
-- Supabase PostgreSQL, Auth and Storage
+- Supabase PostgreSQL, Authentication and Storage
+- PostgreSQL functions and triggers
 
-## Setup
+## Local Setup
 
 1. Install dependencies: `npm install`
-2. Create `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. For a fresh Supabase project, apply these migrations in order:
-   - `supabase/migrations/20261218000000_application_baseline.sql`
-   - `supabase/migrations/20261218000100_auth_storage_security.sql`
-   - `supabase/migrations/20261218000200_reference_data.sql`
+2. Create `.env.local` with:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+3. Review and apply database migrations in order:
+   - `20261218000000_application_baseline.sql`
+   - `20261218000100_auth_storage_security.sql`
+   - `20261218000200_reference_data.sql`
+   - `20261218000300_workflow_template_engine.sql`
+   - `20261218000400_sea_carrier_tracking.sql`
+   - `20261218000500_tracking_status_engine.sql`
+4. Create an authentication user and configure an appropriate active profile.
+5. Run `npm run dev`.
+6. Open http://localhost:3000.
 
-   These migrations have not been tested against a separate clean Supabase project. Do not run them against the existing demonstration database.
-4. Create a user through Supabase Authentication. The profile trigger assigns the default `operations_employee` role.
-5. Promote your own initial administrator account using the Supabase SQL Editor.
-6. Start with `npm run dev` and open http://localhost:3000.
+Do not reapply migrations already applied to the demonstration database. The baseline migrations have not been validated as a clean installation against a separate Supabase project.
+
+## Workflow Architecture
+
+Workflow templates define tasks, departments, default assignee roles and finish-to-start dependencies.
+
+When an eligible job is created or updated, a database trigger selects the matching active template and generates a workflow instance, tasks and dependencies.
+
+A database function validates task transitions, activates successors when prerequisites are completed and records audit activity.
+
+## Tracking Architecture
+
+Sea and Air Tracking support shipment registration, milestone timelines and ETA monitoring.
+
+Shipment status is calculated from recorded milestones and ETA information. Supported statuses include pending, received, in transit, delayed, arrived and delivered.
+
+**Limitation:** Milestones are manually entered in this assessment version. Automatic status calculation is implemented, but live carrier API integration and automatic carrier polling are not.
 
 ## Security
 
-- Supabase authentication and protected routes
+- Supabase authentication
 - PostgreSQL Row Level Security
-- Role-checked database RPC functions
+- Role-checked workflow transitions
 - Audit logging
 - Private document storage
-- Database protection for operational and financial job closure
 
-## Tested Workflows
-
-- Job and shipment workflow execution
-- Task completion and audit history
-- Quotation approval and acceptance recording
-- Invoice approval and payment reconciliation
-- Operational completion and financial closure
-- Document upload, management review and signed download
-- Communication logging
-- Reports and role-restricted administration access
-
-## Known Limitations
-
-Not implemented: external email delivery, WhatsApp messaging, carrier tracking, ELMS integration, automatic job creation after quotation acceptance, and automatic workflow generation for new jobs.
-
-Communications records activity but does not send messages. Quotation sent and accepted statuses are recorded manually.
-
-The Sea Import Standard template metadata is seeded, but automatic creation of its 12 tasks for new jobs is not implemented. Finish-to-start dependency activation is supported; other dependency types are not fully automated.
-
-Administration is read-only. Document read access is not restricted by individual job or department.
+Production deployment requires further security review, role provisioning, monitoring and backup configuration.
 
 ## Verification
 
-Both `npx tsc --noEmit` and `npm run build` passed in the development environment.
+Tested:
+- All four workflow types
+- Task start and completion
+- Automatic dependency activation
+- Sea and Air shipment registration
+- Shipment milestone status progression
+- ETA overdue detection and status recalculation
+- Job Command Centre and dashboard modules
+- Production build using `npm run build`
+
+## Known Limitations
+
+- No live carrier API integration.
+- Communications logs activity but does not send email or WhatsApp messages.
+- Gmail and ELMS integrations are not implemented.
+- Quotation communication and acceptance are recorded manually.
+- Administration is read-only.
+- Employee assignment requires corresponding active employee profiles.
+- Document access boundaries require further production review.
 
 This is a functional assessment MVP, not a production-complete logistics platform.

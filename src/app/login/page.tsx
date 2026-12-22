@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LoginForm from "./login-form";
+import LoginVisual from "./components/login-visual";
 
 export const instant = false;
 
@@ -16,72 +17,81 @@ export default async function LoginPage({
   const params = await searchParams;
 
   return (
-    <main className="flex min-h-screen bg-slate-100">
-      <section className="hidden flex-1 flex-col justify-between bg-slate-950 p-12 text-white lg:flex">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-600 text-xl font-bold">
-              R
-            </div>
-            <div>
-              <h1 className="text-lg font-bold">RTC LOGISTICS</h1>
-              <p className="text-xs tracking-widest text-slate-400">
-                OPERATIONS COMMAND
-              </p>
-            </div>
+    <main className="login-page">
+      <section className="login-visual">
+        <LoginVisual />
+        <div className="visual-overlay" />
+
+        <header className="login-brand">
+          <div className="brand-mark">R</div>
+          <div>
+            <div className="brand-name">RTC LOGISTICS</div>
+            <div className="brand-subtitle">OPERATIONS COMMAND</div>
           </div>
-        </div>
+        </header>
 
-        <div className="max-w-xl">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-red-400">
-            Operations management platform
-          </p>
-          <h2 className="text-5xl font-semibold leading-tight">
-            One platform.
+        <div className="visual-content">
+          <div className="live-indicator">
+            <span className="live-dot" />
+            GLOBAL LOGISTICS NETWORK
+          </div>
+
+          <h1>
+            Moving the world.
             <br />
-            Complete shipment visibility.
-          </h2>
-          <p className="mt-6 max-w-md text-base leading-7 text-slate-400">
-            Manage jobs, coordinate teams, track shipments and monitor
-            operational performance from one centralized workspace.
+            <span>Connecting business.</span>
+          </h1>
+
+          <p className="visual-description">
+            One intelligent workspace to coordinate shipments, empower teams
+            and keep every operation moving.
           </p>
+
+
         </div>
 
-        <p className="text-xs text-slate-500">
-          Secure employee access · RTC Logistics
-        </p>
+        <footer className="visual-footer">
+          <span>BUILT FOR CONNECTED LOGISTICS</span>
+          <span>SECURE OPERATIONS PLATFORM</span>
+        </footer>
       </section>
 
-      <section className="flex w-full items-center justify-center px-6 py-12 lg:w-[520px] lg:flex-none">
-        <div className="w-full max-w-md">
-          <div className="mb-10 lg:hidden">
-            <h1 className="text-xl font-bold text-slate-900">
-              RTC LOGISTICS
-            </h1>
-            <p className="text-xs tracking-widest text-slate-500">
-              OPERATIONS COMMAND
-            </p>
+      <section className="login-panel">
+        <div className="login-panel-inner">
+          <div className="mobile-brand">
+            <div className="brand-mark">R</div>
+            <div>
+              <div className="brand-name">RTC LOGISTICS</div>
+              <div className="brand-subtitle">OPERATIONS COMMAND</div>
+            </div>
           </div>
 
-          <div>
-            <p className="text-sm font-semibold text-red-600">
+          <div className="login-heading">
+            <div className="login-eyebrow">
+              <span className="login-eyebrow-line" />
               EMPLOYEE PORTAL
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-              Welcome back
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              Sign in with your company account to access the operations
-              dashboard.
+            </div>
+
+            <h2>Welcome back.</h2>
+            <p>
+              Sign in to your workspace and stay in control of every shipment.
             </p>
           </div>
 
           <LoginForm error={params.error} />
 
-          <p className="mt-8 text-center text-xs leading-5 text-slate-400">
-            Authorized employees only. Contact your administrator if you
-            need account access.
-          </p>
+          <div className="login-security">
+            <div className="security-icon">⌑</div>
+            <div>
+              <strong>Secure employee access</strong>
+              <span>Your company credentials are protected.</span>
+            </div>
+          </div>
+
+          <div className="login-bottom">
+            <span>© 2026 RTC Logistics</span>
+            <span>OPERATIONS COMMAND SYSTEM</span>
+          </div>
         </div>
       </section>
     </main>
